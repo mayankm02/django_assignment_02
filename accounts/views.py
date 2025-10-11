@@ -6,9 +6,10 @@ from django.contrib.auth.models import User
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .serializers import CustomerSignupSerializer
+from .serializers import CustomerSignupSerializer, UserListSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework.pagination import PageNumberPagination
+# from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 #  Customer Sign-Up API
 class CustomerSignupView(generics.CreateAPIView):
@@ -34,4 +35,42 @@ class CreateAdminView(APIView):
 
         user = User.objects.create_superuser(username=username, email=email, password=password)
         return Response({"message": "Admin user created successfully"})
+
+class UserListView(generics.ListAPIView):
+    queryset = User.objects.all()
+    serializer_class = UserListSerializer
+    permission_classes = [permissions.IsAdminUser]
+
+
+class UserPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = 'page_size'
+
+class UserSearchView(generics.ListAPIView):
+    serializer_class = UserListSerializer
+    permission_classes = [permissions.IsAdminUser]
+    pagination_class = UserPagination
+
+    def get_queryset(self):
+        queryset = User.objects.all()
+
+        user_type = self.request.query_params.get('type')
+        email = self.request.query_params.get('email')
+        name = self.request.query_params.get('name')
+
+        # Filter by user type (exact)
+        if user_type == 'admin':
+            queryset = queryset.filter(is_staff=True)
+        elif user_type == 'normal':
+            queryset = queryset.filter(is_staff=False)
+
+        # Filter by exact email match
+        if email:
+            queryset = queryset.filter(email=email)
+
+        # Filter by exact name match
+        if name:
+            queryset = queryset.filter(username=name)
+
+        return queryset.order_by('id')
 
