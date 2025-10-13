@@ -1,6 +1,8 @@
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, status
 from .models import Product, Order
 from .serializers import ProductSerializer, OrderSerializer
+from rest_framework.views import APIView
+from rest_framework.response import Response
 
 # Create Product - Admin only
 class ProductCreateView(generics.CreateAPIView):
@@ -32,3 +34,17 @@ class CustomerProductsView(generics.ListAPIView):
         # Get all products from those orders
         products = Product.objects.filter(order__in=orders).distinct()
         return products
+
+# delete product of a customer (only by admin)
+class DeleteCustomerProductView(APIView):
+    permission_classes = [permissions.IsAdminUser]
+
+    def delete(self, request, customer_id, product_id):
+        order = Order.objects.filter(customer_id=customer_id, product_id=product_id).first()
+        if order:
+            order.delete()
+            return Response(
+                {"customer_id": customer_id, "message": "Product successfully deleted for customer."},
+                status=status.HTTP_200_OK
+            )
+        return Response({"message": "No such product found for this customer"}, status=status.HTTP_404_NOT_FOUND)

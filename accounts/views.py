@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .serializers import CustomerSignupSerializer, UserListSerializer
+from .serializers import CustomerSignupSerializer, UserListSerializer, UserUpdateSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework.pagination import PageNumberPagination
 # from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
@@ -74,3 +74,21 @@ class UserSearchView(generics.ListAPIView):
 
         return queryset.order_by('id')
 
+# view for update user details
+class UserUpdateView(APIView):
+    permission_classes = [permissions.IsAdminUser]  # Only admin can update
+
+    def put(self, request):
+        user_id = request.data.get('Id')
+
+        # Try to get user
+        try:
+            user = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = UserUpdateSerializer(user, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
